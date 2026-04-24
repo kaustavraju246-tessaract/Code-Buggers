@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AIRA - Real-Time Incident Agent</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 20px;
+  }
+
+  h1 { color: #38bdf8; }
+
+  input {
+    padding: 10px;
+    width: 260px;
+    border: none;
+    border-radius: 5px;
+  }
+
+  button {
+    padding: 10px;
+    margin-left: 10px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .green { background:#22c55e; color:white; }
+  .blue { background:#3b82f6; color:white; }
+
+  #feed, #logs {
+    margin-top: 15px;
+    padding: 10px;
+    background: #1e293b;
+    border-radius: 6px;
+  }
+
+  .incident {
+    background: #334155;
+    padding: 10px;
+    margin: 10px 0;
+    border-left: 5px solid gray;
+  }
+
+  .log {
+    font-size: 13px;
+    margin: 5px 0;
+    color: #cbd5f5;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>AIRA - Real-Time Incident Agent</h1>
+
+<div>
+  <input id="userInput" placeholder="wifi, crash, power">
+  <button class="green" onclick="injectIncident()">Report</button>
+  <button class="blue" onclick="autoDetect()">Auto</button>
+</div>
+
+<hr>
+
+<h2>Live Feed</h2>
+<div id="feed"></div>
+
+<hr>
+
+<h2>Logs</h2>
+<div id="logs"></div>
+
+<script>
+
+// ===== STATE =====
+let incidents = [];
+
+// ===== START AGENT =====
+start();
+
+function start() {
+  log("🟢 Agent started");
+  setInterval(autoDetect, 4000);
+  setInterval(resolveLoop, 6000);
+}
+
+// ===== INPUT =====
+function injectIncident() {
+  const el = document.getElementById("userInput");
+  const val = el.value.toLowerCase().trim();
+  if (!val) return alert("enter issue");
+  create(val, "User");
+  el.value = "";
+}
+
+// ===== AUTO =====
+function autoDetect() {
+  const arr = ["wifi down", "server crash", "power issue"];
+  const r = arr[Math.floor(Math.random()*arr.length)];
+  create(r, "Auto");
+}
+
+// ===== CREATE =====
+function create(input, src) {
+  const inc = brain(input);
+
+  inc.id = Date.now();
+  inc.status = "OPEN";
+  inc.time = time();
+
+  incidents.push(inc);
+  draw(inc);
+
+  log(`${src}: ${inc.title}`);
+
+  if (inc.severity !== "MEDIUM") {
+    setTimeout(()=>log("🚨 Escalated: "+inc.title), 3000);
+  }
+}
+
+// ===== BRAIN =====
+function brain(i) {
+  if (i.includes("wifi")) return {title:"📶 WiFi Issue",action:"Restart router",severity:"HIGH"};
+  if (i.includes("crash")) return {title:"💻 Server Crash",action:"Reboot server",severity:"CRITICAL"};
+  if (i.includes("power")) return {title:"⚡ Power Issue",action:"Backup power",severity:"CRITICAL"};
+  return {title:"❓ Unknown",action:"Checking...",severity:"MEDIUM"};
+}
+
+// ===== RESOLVE LOOP =====
+function resolveLoop() {
+  incidents.forEach(x=>{
+    if (x.status==="OPEN" && Math.random()>0.5) {
+      x.status="RESOLVED";
+      update(x);
+      log("✅ Resolved: "+x.title);
+    }
+  });
+}
+
+// ===== UI =====
+function draw(x) {
+  const f = document.getElementById("feed");
+
+  const colors = {
+    MEDIUM:"#eab308",
+    HIGH:"#f97316",
+    CRITICAL:"#ef4444"
+  };
+
+  const d = document.createElement("div");
+  d.className="incident";
+  d.id=x.id;
+  d.style.borderLeftColor = colors[x.severity] || "gray";
+
+  d.innerHTML = `
+    <b>${x.title}</b><br>
+    ${x.time}<br>
+    Severity: ${x.severity}<br>
+    Status: <span id="s-${x.id}">${x.status}</span><br>
+    Action: ${x.action}
+  `;
+
+  f.prepend(d);
+}
+
+function update(x) {
+  const s = document.getElementById("s-"+x.id);
+  if (s) {
+    s.innerText = x.status;
+    s.style.color = "#22c55e";
+  }
+}
+
+// ===== LOG =====
+function log(t) {
+  const l = document.getElementById("logs");
+  const d = document.createElement("div");
+  d.className="log";
+  d.innerText = `[${time()}] ${t}`;
+  l.prepend(d);
+}
+
+function time() {
+  return new Date().toLocaleTimeString();
+}
+
+</script>
+
+</body>
+</html>
